@@ -920,25 +920,33 @@ async function saveStu(){
   const name=document.getElementById('sName').value.trim();
   const cls=document.getElementById('sCls').value.trim();
   if(!name||!cls) return toast('Name and Class required.',true);
-  let photo=editStuIdx>=0?(students[editStuIdx].photo||''):'';
-  // Handle photo upload
-  if(pendingPhoto&&BACKEND){
-    try{
-      const res=await fetch(BACKEND,{method:'POST',body:JSON.stringify({action:'uploadPhoto',payload:{base64:pendingPhoto,name}})});
-      const r=await res.json();
-      if(r.url) photo=r.url; else photo=pendingPhoto;
-    }catch(e){ photo=pendingPhoto; }
-  } else if(pendingPhoto){ photo=pendingPhoto; }
-
-  if(editStuIdx===-1){
-    if(students.some(s=>s.name===name&&s.class===cls)) return toast('Student already exists.',true);
-    const sid=genSid();
-    const ns={studentId:sid,name,class:cls,
-      guardian:document.getElementById('sGrd').value.trim(),
-      mobile:document.getElementById('sMob').value.trim(),
-      alt:document.getElementById('sAlt').value.trim(),
-      address:document.getElementById('sAddr').value.trim(), photo};
-    students.push(ns);
+  let photo = editStuIdx>=0 ? (students[editStuIdx].photo||'') : '';
+if (pendingPhoto) {
+  if (BACKEND) {
+    try {
+      const r = await (await fetch(BACKEND,{method:'POST',body:JSON.stringify({action:'uploadPhoto',payload:{base64:pendingPhoto,name}})})).json();
+      if (r.url) photo = r.url;
+      else { toast('Photo upload failed: ' + (r.message||'unknown error'), true); photo = ''; }
+    } catch(e) { toast('Photo upload failed.', true); photo = ''; }
+  } else photo = pendingPhoto;
+}
+  if (editStuIdx === -1) {
+  const ns = { name, class:cls,
+    guardian:document.getElementById('sGrd').value.trim(),
+    mobile:document.getElementById('sMob').value.trim(),
+    alt:document.getElementById('sAlt').value.trim(),
+    address:document.getElementById('sAddr').value.trim(), photo, notes:'' };
+  if (BACKEND) {
+    try {
+      const r = await (await fetch(BACKEND,{method:'POST',body:JSON.stringify({action:'saveStudent',payload:ns})})).json();
+      if (r.status !== 'success') return toast(r.message || 'Could not save to the sheet.', true);
+      ns.studentId = r.studentId;
+    } catch(e) { return toast('Cannot add a student while offline.', true); }
+  } else {
+    ns.studentId = genSid();   // single-device use without a backend only
+  }
+  students.push(ns);
+}
     if(BACKEND){ try{ await fetch(BACKEND,{method:'POST',body:JSON.stringify({action:'saveStudent',payload:ns})}); }catch(e){} }
   } else {
     const old=students[editStuIdx];
